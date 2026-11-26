@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"server/Internal/models"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
@@ -61,4 +62,37 @@ func New(ctx context.Context, ConnectionString string) (*Storage, error) {
 	}
 
 	return &storage, nil
+}
+
+func (s *Storage) Registration(email string, passwd_hash string, ctx context.Context) error {
+	const op = "psql/Registration"
+
+	_, err := s.Db.ExecContext(ctx, `
+		INSERT INTO users (email,password_hash)
+		VALUES ($1,$2)
+	`, email, passwd_hash)
+	if err != nil {
+		return fmt.Errorf("Insert failed %s", err)
+	}
+
+	return nil
+}
+
+func (s *Storage) Login(email string, ctx context.Context) ([]models.User, error) {
+
+	var user []models.User
+	rows, err := s.Db.QueryContext(ctx, `SELECT email,password_hash FROM users WHERE email=$1`, email)
+	if err != nil {
+		return nil, fmt.Errorf("failed query %s", err)
+	}
+
+	for rows.Next() {
+		var u models.User
+		if err := rows.Scan(&u.Email, &u.Password); err != nil {
+			fmt.Println("Error to scan ", err)
+		}
+		user = append(user, u)
+	}
+
+	return user, nil
 }
