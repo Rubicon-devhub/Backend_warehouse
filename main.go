@@ -40,7 +40,7 @@ func main() {
 
 	defer cansel()
 
-	storage, err := postgresql.New(ctx, cfg.ConnectionString)
+	_, err = postgresql.New(ctx, cfg.ConnectionString)
 	if err != nil {
 		loger.Error("failed to init storage", sl.Err(err))
 		return
