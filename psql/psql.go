@@ -65,34 +65,85 @@ func New(ctx context.Context, ConnectionString string) (*Storage, error) {
 }
 
 func (s *Storage) Registration(email string, passwd_hash string, ctx context.Context) error {
-	const op = "psql/Registration"
+	const op = "storage/psql/psql.go/Registragion"
 
 	_, err := s.Db.ExecContext(ctx, `
 		INSERT INTO users (email,password_hash)
 		VALUES ($1,$2)
 	`, email, passwd_hash)
 	if err != nil {
-		return fmt.Errorf("Insert failed %s", err)
+		return fmt.Errorf("%v  Insert failed %s", op, err)
 	}
 
 	return nil
 }
 
-func (s *Storage) Login(email string, ctx context.Context) ([]models.User, error) {
-
-	var user []models.User
-	rows, err := s.Db.QueryContext(ctx, `SELECT email,password_hash FROM users WHERE email=$1`, email)
+func (s *Storage) GetUserByEmail(email string, ctx context.Context) (models.User, error) {
+	const op = "storage/psql/psql.go/GetUserByEmail"
+	var user models.User
+	err := s.Db.QueryRowContext(ctx, `SELECT id,email,password_hash FROM users WHERE email=$1`, email).Scan(&user.Id, &user.Email, &user.Password)
 	if err != nil {
-		return nil, fmt.Errorf("failed query %s", err)
-	}
-
-	for rows.Next() {
-		var u models.User
-		if err := rows.Scan(&u.Email, &u.Password); err != nil {
-			fmt.Println("Error to scan ", err)
-		}
-		user = append(user, u)
+		return user, fmt.Errorf("%v failed query %s", op, err)
 	}
 
 	return user, nil
+}
+
+func (s *Storage) CreateWarehouse(ownerId string, ctx context.Context, WarehouseName string) error {
+	const op = "storage/psql/psql.go/CreateWarehouse"
+
+	_, err := s.Db.ExecContext(ctx, `INSERT INTO warehouse (name,owner_id) VALUES ($1,$2)`, WarehouseName, ownerId)
+	if err != nil {
+		return fmt.Errorf("%v Error query %s", op, err)
+	}
+	return nil
+
+}
+
+func (s *Storage) GetAllWarehouseFromUserId(owner_id string, ctx context.Context) ([]models.Warehouse, error) {
+	const op = "storage/psql/psql.go/GetAllWarehouseFromUserId"
+	var AllWarehouse []models.Warehouse
+
+	rows, err := s.Db.QueryContext(ctx, `SELECT * FROM warehouse WHERE owner_id = $1`, owner_id)
+
+	if err != nil {
+		return AllWarehouse, fmt.Errorf("Error query: %s", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var warehouse models.Warehouse
+
+		if err := rows.Scan(&warehouse.Id, &warehouse.Name, &warehouse.OwnerId); err != nil {
+			fmt.Printf("%v error iteration: %s", op, err)
+			continue
+		}
+		AllWarehouse = append(AllWarehouse, warehouse)
+	}
+
+	if err := rows.Err(); err != nil {
+		return AllWarehouse, fmt.Errorf("Error read rows: %s", err)
+	}
+	return AllWarehouse, nil
+}
+
+func (s *Storage) CreateProduct(nameProduct string, count int, warehouseId string, price string, imageUrl string, ctx context.Context) (string, error) {
+	const op = "storage/psql/psql.go/CreateProduct"
+	var id string
+	err := s.Db.QueryRowContext(ctx, `INSERT INTO product (name,count,warehouse_id,price,image_url) VALUES ($1,$2,$3,$4,$5) RETURNING id`, nameProduct, count, warehouseId, price, imageUrl).Scan(&id)
+	if err != nil {
+		return "", fmt.Errorf("%v Query failed: %s", op, err)
+	}
+	return id, nil
+}
+
+func (s *Storage) GetProduct(id string, ctx context.Context) (models.Product, error) {
+	const op = "storage/psql/psql.go/GetProduct"
+
+	var prod models.Product
+	err := s.Db.QueryRowContext(ctx, `SELECT * FROM product WHERE id = $1`, id).Scan(&prod.Name, &prod.Count, &prod.WarehouseId, &prod.Image_url)
+	if err != nil {
+		return prod, fmt.Errorf("%v error query: %s", op, err)
+	}
+
+	return prod, nil
 }
