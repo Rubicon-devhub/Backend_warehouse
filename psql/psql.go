@@ -147,3 +147,25 @@ func (s *Storage) GetProduct(id string, ctx context.Context) (models.Product, er
 
 	return prod, nil
 }
+func (s *Storage) AllproductCount(warehouseId string,ctx context.Context)(int,error){
+	const op = "storage/psql/psql.go/AllproductCount"
+	var count int
+	err:= s.Db.QueryRowContext(ctx,`SELECT sum(count) FROM product WHERE warehouse_id = $1`,warehouseId).Scan(&count)
+	if err != nil{
+		return 0,fmt.Errorf("%v failed query: %s",op,err)
+	}
+
+	return count,nil
+}
+
+func (s *Storage) ProductSumPrice(warehouseId string,ctx context.Context)(int,error){
+	const op = "storage/psql/psql.go/ProductSumPrice"
+	var sumPrice int
+	err:= s.Db.QueryRowContext(ctx,`SELECT sum(price) FROM product WHERE warehouse_id = $1`,warehouseId).Scan(&sumPrice)
+	if err != nil{
+		return 0,fmt.Errorf("%v failed query: %s",op,err)
+	}
+
+	return sumPrice,nil
+}
+

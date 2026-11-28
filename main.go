@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"server/Internal/config"
+	"server/Internal/lib/handlers"
 	"server/Internal/lib/sl"
 	midlLog "server/Internal/middlware/loger"
 
@@ -40,7 +41,7 @@ func main() {
 
 	defer cansel()
 
-	_, err = postgresql.New(ctx, cfg.ConnectionString)
+	storage, err := postgresql.New(ctx, cfg.ConnectionString)
 	if err != nil {
 		loger.Error("failed to init storage", sl.Err(err))
 		return
@@ -55,6 +56,8 @@ func main() {
 	router.Use(middleware.RequestID)
 
 	router.Use(mv)
+
+	router.HandleFunc("/metrics", handlers.Metrics(loger,storage ))
 }
 func setupLoger(env string) *slog.Logger {
 	var logger *slog.Logger
