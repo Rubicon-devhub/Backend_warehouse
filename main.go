@@ -3,9 +3,9 @@ package main
 import (
 	"os"
 	"server/Internal/config"
-	"server/Internal/lib/handlers"
 	"server/Internal/lib/sl"
 	midlLog "server/Internal/middlware/loger"
+	"server/Internal/lib/handlers/metrics"
 
 	"context"
 	"log"
@@ -57,7 +57,7 @@ func main() {
 
 	router.Use(mv)
 
-	router.HandleFunc("/metrics", handlers.Metrics(loger,storage ))
+	router.HandleFunc("/metrics", metrics.Metrics(loger, storage))
 }
 func setupLoger(env string) *slog.Logger {
 	var logger *slog.Logger

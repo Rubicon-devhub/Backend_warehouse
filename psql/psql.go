@@ -136,36 +136,67 @@ func (s *Storage) CreateProduct(nameProduct string, count int, warehouseId strin
 	return id, nil
 }
 
-func (s *Storage) GetProduct(id string, ctx context.Context) (models.Product, error) {
+func (s *Storage) GetProduct(ownerId string,warehouse_id string, ctx context.Context) ([]models.Product, error) {
 	const op = "storage/psql/psql.go/GetProduct"
 
-	var prod models.Product
-	err := s.Db.QueryRowContext(ctx, `SELECT * FROM product WHERE id = $1`, id).Scan(&prod.Name, &prod.Count, &prod.WarehouseId, &prod.Image_url)
+	var products []models.Product
+	
+	args := []any{ownerId}
+	
+	query := `
+	SELECT * FROM product p
+	JOIN warehouse w ON p.warehouse_id = w.id
+	WHERE w.owner_id = $1
+	`
+	if warehouse_id != "" {
+		query += ` AND w.id = $2`
+		args = append(args, warehouse_id)
+	}
+	
+	
+	rows,err:= s.Db.QueryContext(ctx,query,args...)
+	if err != nil{
+		return products,fmt.Errorf("%v Error query: %s",op,err)
+	}
+
+	for rows.Next(){
+		var product models.Product
+		if err:= rows.Scan(&product.Name,&product.Count,&product.WarehouseId,&product.Image_url); err !=nil{
+			fmt.Println("Error iteration: ",err)
+			continue
+		}
+		products = append(products, product)
+		
+		if err := rows.Err(); err != nil {
+		return products, fmt.Errorf("Error read rows: %s", err)
+	}
+	}
+	return products,nil
+}
+
+func (s *Storage) GetMetrics(ctx context.Context, ownerId string, warehouseId string) (models.Metrics, error) {
+	const op = "storage/psql/psql.go/GetMetrics"
+	var metric models.Metrics
+
+	query := `
+	SELECT
+		COALESCE(SUM(p.count),0)::int,
+		COALESCE(SUM(p.count * p.price),0)::float8
+	FROM product p
+	JOIN warehouse w ON p.warehouse_id = w.id
+	WHERE w.owner_id = $1
+	`
+	args := []any{ownerId}
+
+	if warehouseId != "" {
+		query += ` AND w.id = $2`
+		args = append(args, warehouseId)
+	}
+	err := s.Db.QueryRowContext(ctx, query, args...).Scan(&metric.TotalCount, &metric.TotalPrice)
 	if err != nil {
-		return prod, fmt.Errorf("%v error query: %s", op, err)
+		return metric, fmt.Errorf("%v Query failed: %s", op, err)
 	}
 
-	return prod, nil
+	return metric, nil
+
 }
-func (s *Storage) AllproductCount(warehouseId string,ctx context.Context)(int,error){
-	const op = "storage/psql/psql.go/AllproductCount"
-	var count int
-	err:= s.Db.QueryRowContext(ctx,`SELECT sum(count) FROM product WHERE warehouse_id = $1`,warehouseId).Scan(&count)
-	if err != nil{
-		return 0,fmt.Errorf("%v failed query: %s",op,err)
-	}
-
-	return count,nil
-}
-
-func (s *Storage) ProductSumPrice(warehouseId string,ctx context.Context)(int,error){
-	const op = "storage/psql/psql.go/ProductSumPrice"
-	var sumPrice int
-	err:= s.Db.QueryRowContext(ctx,`SELECT sum(price) FROM product WHERE warehouse_id = $1`,warehouseId).Scan(&sumPrice)
-	if err != nil{
-		return 0,fmt.Errorf("%v failed query: %s",op,err)
-	}
-
-	return sumPrice,nil
-}
-
