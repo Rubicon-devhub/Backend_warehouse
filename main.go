@@ -7,10 +7,13 @@ import (
 	"net/http"
 	"os"
 
+	"server/Internal/auth"
 	"server/Internal/config"
+	authhandlers "server/Internal/lib/handlers"
 	"server/Internal/lib/handlers/invoice"
 	"server/Internal/lib/handlers/metrics"
 	"server/Internal/lib/sl"
+	authmiddleware "server/Internal/middleware"
 	midlLog "server/Internal/middlware/loger"
 	postgresql "server/psql"
 
@@ -45,15 +48,30 @@ func main() {
 	}
 	loger.Debug("Data base initializated", slog.String("env", cfg.Env))
 
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if len(jwtSecret) < 32 {
+		loger.Error("JWT_SECRET must be set and contain at least 32 characters")
+		return
+	}
+	authService := auth.NewService(storage.Db, []byte(jwtSecret))
+	authHandler := authhandlers.NewAuthHandler(authService, loger)
+
 	router := chi.NewRouter()
 	router.Use(middleware.Recoverer)
 	router.Use(middleware.RequestID)
 	router.Use(midlLog.New(loger))
 
-	// ВАЖНО: хендлерам нужен userId в контексте — его должен класть
-	// middleware авторизации (пока его в проекте нет).
 	router.Get("/metrics", metrics.Metrics(loger, storage))
-	router.Post("/invoice", invoice.UploadInvoice(loger, storage))
+	router.Post("/register", authHandler.Register)
+	router.Post("/login", authHandler.Login)
+
+	// Private endpoints: the JWT middleware also adds "userId" to the
+	// request context, which the existing invoice handler expects.
+	router.Group(func(r chi.Router) {
+		r.Use(authmiddleware.Auth(authService))
+		r.Get("/profile", authHandler.Profile)
+		r.Post("/invoice", invoice.UploadInvoice(loger, storage))
+	})
 
 	srv := &http.Server{
 		Addr:         cfg.Address,
