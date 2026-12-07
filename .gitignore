@@ -1,10 +1,38 @@
-.vscode/
-
-# Скомпилированные бинарные файлы
-*.exe
-main
-RestCurs
-
-# Переменные окружения и секреты
+# Секреты и окружение
 .env
-*.env
+.env.*
+!.env.example
+
+# Бинарники и сборка
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+/bin/
+/server
+/tmp/
+
+# Покрытие тестов
+coverage.*
+*.coverprofile
+
+# Go workspace
+go.work
+go.work.sum
+
+# Логи
+*.log
+
+# Загруженные накладные (тестовые PDF)
+/uploads/
+*.pdf
+
+# IDE и ОС
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db

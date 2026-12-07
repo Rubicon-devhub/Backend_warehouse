@@ -7,10 +7,10 @@ import (
 	resp "server/Internal/lib/api/response"
 	"server/Internal/lib/sl"
 	"server/Internal/models"
-	"uuid"
 
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/render"
+	"github.com/google/uuid"
 )
 
 type Response struct {
@@ -51,6 +51,7 @@ func GetCatalog(loger *slog.Logger, getter Getter) http.HandlerFunc {
 		if warehouseId == "" {
 			log.Error("empty query parametr has been received: ")
 			render.JSON(w, r, resp.Error("empty value"))
+			return
 		} else {
 			if _, err := uuid.Parse(warehouseId); err != nil {
 				log.Error("no valid query parametr has been received: ", sl.Err(err))
@@ -64,6 +65,7 @@ func GetCatalog(loger *slog.Logger, getter Getter) http.HandlerFunc {
 		if err != nil {
 			log.Error("Error received  table product: ", sl.Err(err))
 			render.JSON(w, r, resp.Error("Error database"))
+			return
 		}
 
 		loger.Info("products received")

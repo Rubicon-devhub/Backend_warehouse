@@ -7,10 +7,10 @@ import (
 	resp "server/Internal/lib/api/response"
 	"server/Internal/lib/sl"
 	"server/Internal/models"
-	"uuid"
 
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/render"
+	"github.com/google/uuid"
 )
 
 type Response struct {
@@ -51,6 +51,7 @@ func Metrics(loger *slog.Logger, metricDb Metricdb) http.HandlerFunc {
 		if warehouseId == "" {
 			log.Error("empty query parametr has been received: ")
 			render.JSON(w, r, resp.Error("empty value"))
+			return
 		}else{
 			if _, err := uuid.Parse(warehouseId); err != nil {
 				log.Error("no valid query parametr has been received: ", sl.Err(err))
@@ -63,7 +64,7 @@ func Metrics(loger *slog.Logger, metricDb Metricdb) http.HandlerFunc {
 		
 		metrics, err := metricDb.GetMetrics(r.Context(), userId, warehouseId)
 		if err != nil {
-			log.Error("Error obtaining the  metrics: %s", sl.Err(err))
+			log.Error("Error obtaining the metrics", sl.Err(err))
 
 			render.JSON(w, r, resp.Error("Error obtaining data "))
 			return 

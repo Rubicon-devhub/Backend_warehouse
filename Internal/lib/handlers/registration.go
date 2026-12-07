@@ -7,7 +7,7 @@ import (
 )
 
 type Registr interface {
-	func(email string, passwd_hash string, ctx context.Context) error
+	Registration(email string, passwd_hash string, ctx context.Context) error
 }
 
 func Registration(loger *slog.Logger) http.HandlerFunc {
