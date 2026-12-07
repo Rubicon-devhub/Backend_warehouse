@@ -46,6 +46,7 @@ func New(ctx context.Context, ConnectionString string) (*Storage, error) {
 		count INT NOT NULL DEFAULT 0,
 		warehouse_id UUID NOT NULL REFERENCES warehouse(id) ON DELETE CASCADE,
 		price NUMERIC(12,2),
+		sumPrice NUMERIC(12,2),
 		image_url TEXT
 
 		
@@ -89,14 +90,14 @@ func (s *Storage) GetUserByEmail(email string, ctx context.Context) (models.User
 	return user, nil
 }
 
-func (s *Storage) CreateWarehouse(ownerId string, ctx context.Context, WarehouseName string) error {
+func (s *Storage) CreateWarehouse(ownerId string, ctx context.Context, WarehouseName string) (string, error) {
 	const op = "storage/psql/psql.go/CreateWarehouse"
-
-	_, err := s.Db.ExecContext(ctx, `INSERT INTO warehouse (name,owner_id) VALUES ($1,$2)`, WarehouseName, ownerId)
+	var id string
+	err := s.Db.QueryRowContext(ctx, `INSERT INTO warehouse (name,owner_id) VALUES ($1,$2) RETURNING id`, WarehouseName, ownerId).Scan(&id)
 	if err != nil {
-		return fmt.Errorf("%v Error query %s", op, err)
+		return "", fmt.Errorf("%v Error query %s", op, err)
 	}
-	return nil
+	return id, nil
 
 }
 
@@ -113,7 +114,7 @@ func (s *Storage) GetAllWarehouseFromUserId(owner_id string, ctx context.Context
 	for rows.Next() {
 		var warehouse models.Warehouse
 
-		if err := rows.Scan(&warehouse.Id, &warehouse.Name, &warehouse.OwnerId); err != nil {
+		if err := rows.Scan(&warehouse.Id, &warehouse.Name); err != nil {
 			fmt.Printf("%v error iteration: %s", op, err)
 			continue
 		}
@@ -136,13 +137,13 @@ func (s *Storage) CreateProduct(nameProduct string, count int, warehouseId strin
 	return id, nil
 }
 
-func (s *Storage) GetProduct(ownerId string,warehouse_id string, ctx context.Context) ([]models.Product, error) {
+func (s *Storage) GetProduct(ownerId string, warehouse_id string, ctx context.Context) ([]models.Product, error) {
 	const op = "storage/psql/psql.go/GetProduct"
 
 	var products []models.Product
-	
+
 	args := []any{ownerId}
-	
+
 	query := `
 	SELECT * FROM product p
 	JOIN warehouse w ON p.warehouse_id = w.id
@@ -152,26 +153,25 @@ func (s *Storage) GetProduct(ownerId string,warehouse_id string, ctx context.Con
 		query += ` AND w.id = $2`
 		args = append(args, warehouse_id)
 	}
-	
-	
-	rows,err:= s.Db.QueryContext(ctx,query,args...)
-	if err != nil{
-		return products,fmt.Errorf("%v Error query: %s",op,err)
+
+	rows, err := s.Db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return products, fmt.Errorf("%v Error query: %s", op, err)
 	}
 
-	for rows.Next(){
+	for rows.Next() {
 		var product models.Product
-		if err:= rows.Scan(&product.Name,&product.Count,&product.WarehouseId,&product.Image_url); err !=nil{
-			fmt.Println("Error iteration: ",err)
+		if err := rows.Scan(&product.Name, &product.Count, &product.WarehouseId, &product.Image_url); err != nil {
+			fmt.Println("Error iteration: ", err)
 			continue
 		}
 		products = append(products, product)
-		
+
 		if err := rows.Err(); err != nil {
-		return products, fmt.Errorf("Error read rows: %s", err)
+			return products, fmt.Errorf("Error read rows: %s", err)
+		}
 	}
-	}
-	return products,nil
+	return products, nil
 }
 
 func (s *Storage) GetMetrics(ctx context.Context, ownerId string, warehouseId string) (models.Metrics, error) {
